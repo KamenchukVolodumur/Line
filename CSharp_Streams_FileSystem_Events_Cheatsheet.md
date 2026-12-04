@@ -496,7 +496,22 @@ using (ZipArchive zip = ZipFile.OpenRead("custom.zip")) // skrót dla ZipArchive
 }
 ```
 > **Asynchroniczne API (.NET 10):** `ZipFile.OpenReadAsync`, `ZipFile.CreateFromDirectoryAsync`, `entry.OpenAsync()` + `await using` (`ZipArchive` implementuje `IAsyncDisposable`).
-> **Bezpieczeństwo — Zip Slip:** Złośliwy ZIP może zawierać wpis `../../.bashrc`. Przed `ExtractToFile` sprawdź, czy `Path.GetFullPath(destPath)` leży wewnątrz katalogu docelowego!
+> **Bezpieczeństwo — Zip Slip:** Złośliwy ZIP może zawierać wpis `../../.bashrc`. Przed `ExtractToFile` sprawdź funkcją `IsInside`, czy pełna ścieżka docelowa leży wewnątrz katalogu docelowego (w przeciwnym razie rzuć `InvalidDataException`):
+```csharp
+public static bool IsInside(string path, string directory)
+{
+    string relative = Path.GetRelativePath(Path.GetFullPath(directory), Path.GetFullPath(path));
+    bool isOutside = relative == ".."
+        || relative.StartsWith(".." + Path.DirectorySeparatorChar)
+        || Path.IsPathRooted(relative);
+    return !isOutside;
+}
+
+// Użycie przy rozpakowywaniu ZIP:
+string destPath = Path.GetFullPath(Path.Combine(targetDir, entry.FullName));
+if (!IsInside(destPath, targetDir))
+    throw new InvalidDataException($"Zip Slip detected: {entry.FullName}");
+```
 
 ### TAR i skompresowane `.tar.gz` (łączenie ze strumieniem `GZipStream`)
 > **Różnica wobec `ZipFile`:** `TarFile.ExtractToDirectory` wymaga, aby **folder docelowy już istniał** (`Directory.CreateDirectory(dest)`).
