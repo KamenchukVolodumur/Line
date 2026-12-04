@@ -16,6 +16,7 @@
 9. [Zdarzenia (`event`, `EventHandler<T>`, `EventArgs`, `CancelEventArgs`)](#9-zdarzenia-event-eventhandlert-eventargs-canceleventargs)
 10. [Nasłuchiwanie zmian w plikach: `FileSystemWatcher`](#10-nasłuchiwanie-zmian-w-plikach-filesystemwatcher)
 11. [Interfejsy, które najczęściej implementujemy w klasach (i co zwracają API)](#11-interfejsy-które-najczęściej-implementujemy-w-klasach-i-co-zwracają-api)
+12. [Nowoczesne skróty i Pattern Matching w C# (ściąga z przykładami)](#12-nowoczesne-skróty-i-pattern-matching-w-c-ściąga-z-przykładami)
 
 ---
 
@@ -755,3 +756,24 @@ public class FileLogger : IDisposable
 | **`using var x = ...;`** *(bez klamr)* | **Domyślnie (90% przypadków)** — zwalnia na końcu bieżącej metody / bloku `if` / iteracji `foreach`. Czytelniejszy kod. | `using var fs = File.OpenRead("a.txt");` |
 | **`using (var x = ...) { ... }`** *(z klamrami)* | Gdy musisz **zamknąć zasób WCZEŚNIEJ**, np. zaraz potem czytasz ten sam plik, sprawdzasz `ms.Length` po `GZipStream(..., leaveOpen: true)` albo tworzysz kilka wpisów w `ZipArchive(Create)` po kolei. | `using (var sw = new StreamWriter("a.txt")) { sw.WriteLine("Hi"); }` $\rightarrow$ potem `File.ReadAllText("a.txt")` |
 | **`await using var x = ...;`** | Dla obiektów implementujących **`IAsyncDisposable`** (np. `await ZipFile.OpenReadAsync(...)` w .NET 10). | `await using var zip = await ZipFile.OpenReadAsync("a.zip");` |
+
+
+---
+
+## 12. Nowoczesne skróty i Pattern Matching w C# (ściąga z przykładami)
+
+| Wzorzec / Skrót | Przykład w kodzie | Co dokładnie oznacza (klasyczny zapis) |
+| :--- | :--- | :--- |
+| **`is { } x`** *(non-null + zmienna)* | `while (sr.ReadLine() is { } line)` | `string? line; while ((line = sr.ReadLine()) != null)` *(uwaga: `""` przechodzi, bo `"" != null`!)* |
+| **`is not null` / `is null`** | `if (dir is not null)` | `if (dir != null)` *(bezpieczniejsze, bo nie wywołuje przeładowanego operatora `==`)* |
+| **Wzorzec typu (`is Type x`)** | `if (sender is Product p)` | Sprawdza typ i od razu rzutuje do zmiennej `p` |
+| **Wzorzec właściwości (`is { Prop: ... }`)** | `if (line is { Length: > 0 })` | `if (line != null && line.Length > 0)` |
+| **Wzorce relacyjne i logiczne** | `if (hour is >= 22 or < 6)` | `if (hour >= 22 \|\| hour < 6)` *(także `and`, `not`)* |
+| **Wyrażenie `switch`** *(switch expression)* | `kind switch { ChangeKind.New => '+', _ => ' ' }` | Zwraca wartość bez `case`/`break` (`_` to `default`) |
+| **Wzorzec listy** *(List patterns, C# 11+)* | `case ["backup", var src, var repo]:` | `args.Length == 3 && args[0] == "backup"` + tworzy zmienne `src`, `repo` |
+| **Slice w liście (`..`)** | `case ["rm", .. var files]:` | Pierwszy element to `"rm"`, a reszta (0 lub więcej) trafia do tablicy `files` |
+| **Discard (`_`)** | `watcher.Changed += (_, e) => ...` | Ignoruje niepotrzebny parametr (`sender`) lub wynik (`_ = sr.ReadLine()`) |
+| **Null-conditional (`?.`)** | `Log?.WriteLine("hi");` | Wywołaj `WriteLine` tylko wtedy, gdy `Log != null` |
+| **Null-coalescing (`??` / `??=`)** | `var k = previous?.Classify(e) ?? ChangeKind.New;` | Jeśli po lewej jest `null`, użyj wartości po prawej (`x ??= val` przypisze tylko gdy `x == null`) |
+| **Target-typed `new()`** | `Lock _lock = new();` | Kompilator sam bierze typ z lewej strony |
+| **Wyrażenie warunkowe w `catch` (`when`)** | `catch (Exception e) when (e is IOException or UnauthorizedAccessException)` | Łapie tylko wybrane typy naraz — pozostałe lecą dalej (nie połyka innych błędów!) |
